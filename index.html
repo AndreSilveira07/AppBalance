@@ -48,6 +48,7 @@ button{font:inherit;cursor:pointer}
 li.col{flex-wrap:wrap}
 select{width:100%;font:inherit;color:var(--ink);background:var(--sur);border:1px solid var(--line);border-radius:.6rem;padding:.65rem}
 select.pil{width:auto;border-radius:2rem}
+input[type=color]{height:2.9rem;padding:.3rem;cursor:pointer}
 [hidden]{display:none!important}
 #aviso{color:var(--mut);min-height:1.4em;margin:.5rem 0}
 </style>
@@ -68,8 +69,8 @@ select.pil{width:auto;border-radius:2rem}
     <label class="cheio">Nome<input id="cnome" required maxlength="30"></label>
     <label>Cor<input id="ccor" type="color"></label>
     <label>Fechamento (opcional)<input id="cfecha" type="number" min="1" max="31"></label>
-    <label>Vencimento (opcional)<input id="cvence" type="number" min="1" max="31"></label>
-    <label>Tipo / final (opcional)<input id="ctipo" maxlength="30" placeholder="Físico •••• 2809"></label>
+    <label class="cheio">Vencimento (opcional)<input id="cvence" type="number" min="1" max="31"></label>
+    
     <label class="cheio" id="crecL">Novo fechamento vale para<select id="crec"><option value="">Só novas compras</option><option value="1">Também recalcular faturas ainda abertas</option></select></label>
     <button class="salvar cheio">Salvar cartão</button><button type="button" class="apagar" id="ccancel">Cancelar</button>
   </form>
@@ -171,7 +172,7 @@ function desenhar(){
   const lista=cards();if(todas.some(i=>!idC(i)))lista.push({id:"",nome:"Sem cartão",cor:"#777"});
   $("lista").replaceChildren(...lista.map(k=>{
     const d=el("div",null,"card"),ul=el("ul"),aberto=sel===k.id;
-    const li=linha(k.nome,[k.fecha&&"Fecha dia "+k.fecha,k.tipo].filter(Boolean).join(" • "),brl(soma(todas.filter(i=>idC(i)===k.id&&fm(i)===mes))));
+    const li=linha(k.nome,[k.fecha&&"Fecha dia "+k.fecha].filter(Boolean).join(" • "),brl(soma(todas.filter(i=>idC(i)===k.id&&fm(i)===mes))));
     const cor=el("span",null,"cor");cor.style.background=k.cor;li.prepend(cor);li.append(el("span",aberto?"⌃":"⌄"));li.style.border=0;
     ul.append(li);d.append(ul);d.style.cursor="pointer";if(aberto)d.style.borderColor=k.cor;
     d.onclick=()=>{sel=aberto?null:k.id;$("fpessoa").value="";centrar=true;if(!aberto&&!edit)$("cartao").value=k.id;desenhar()};
@@ -262,12 +263,12 @@ $("form").onsubmit=async e=>{
 };
 function abrirCartao(k){
   editC=k;$("fc").hidden=false;$("crecL").hidden=!k;
-  $("cnome").value=k?.nome||"";$("ccor").value=k?.cor||"#4fc3b5";$("cfecha").value=k?.fecha||"";$("cvence").value=k?.vence||"";$("ctipo").value=k?.tipo||"";$("crec").value="";
+  $("cnome").value=k?.nome||"";$("ccor").value=k?.cor||"#4fc3b5";$("cfecha").value=k?.fecha||"";$("cvence").value=k?.vence||"";$("crec").value="";
   $("fc").scrollIntoView({behavior:"smooth"});
 }
 $("fc").onsubmit=async e=>{
   e.preventDefault();if(!pronto)return;
-  const k={t:"cartao",id:editC?.id||novoId(),nome:$("cnome").value.trim(),cor:$("ccor").value,fecha:+$("cfecha").value,vence:+$("cvence").value||0,tipo:$("ctipo").value.trim()};
+  const k={t:"cartao",id:editC?.id||novoId(),nome:$("cnome").value.trim(),cor:$("ccor").value,fecha:+$("cfecha").value,vence:+$("cvence").value||0};
   if(!k.nome)return;
   const docs=[k];
   if(editC&&$("crec").value&&k.fecha!==editC.fecha){
