@@ -138,7 +138,9 @@ function desenhar(){
   const vis=f===null?todas:todas.filter(i=>idC(i)===f);
   const doMes=vis.filter(i=>fm(i)===mes).sort((a,b)=>b.data.localeCompare(a.data));
   const total=soma(doMes), atual=ym(hoje);
-  const meses=Array.from({length:13},(_,k)=>addM(atual,k));
+  // começa na primeira fatura com compra, voltando no máximo 6 meses
+  const limite=addM(atual,-6),primeiro=[atual,...todas.map(fm)].sort()[0],meses=[];
+  for(let m=primeiro<limite?limite:primeiro;m<=addM(atual,6);m=addM(m,1))meses.push(m);
   opcoes($("mes"),[...new Set([...meses,...todas.map(fm),mes])].sort().map(m=>[m,nomeMes(m)]),mes);
   $("rot").textContent=`${c?c.nome:f===""?"Sem cartão":"Todos os cartões"} em ${nomeMes(mes).toLowerCase()}`;
   $("total").textContent=brl(total);
@@ -162,7 +164,15 @@ function desenhar(){
   $("grafico").hidden=!grafico;$("vergraf").setAttribute("aria-pressed",grafico);$("vergraf").textContent=(grafico?"✓ ":"")+"Gráfico";
   $("grafico").replaceChildren(...meses.map((m,k)=>{
     const b=botao(somas[k]?Math.round(somas[k]/100).toLocaleString("pt-BR"):"0",()=>{mes=m;centrar=true;desenhar()},m===mes?"on":""),i=el("i");
-    i.style.cssText=`height:${Math.max(.25,somas[k]/maior*7)}rem;background:${c?c.cor:"var(--btn)"};opacity:${m===mes?1:.28}`;
+    let cor=c?c.cor:"var(--btn)",acc=0;
+    if(f===null&&somas[k]){
+      const partes=[...cards(),{id:"",cor:"#777777"}].map(x=>{
+        const v=soma(vis.filter(z=>fm(z)===m&&idC(z)===x.id));if(!v)return null;
+        const ini=acc;acc+=v/somas[k]*100;return `${x.cor} ${ini}% ${acc}%`;
+      }).filter(Boolean);
+      cor=`linear-gradient(to top,${partes})`;
+    }
+    i.style.cssText=`height:${Math.max(.25,somas[k]/maior*7)}rem;background:${cor};opacity:${m===mes?1:.45}`;
     b.append(i,curto(m));return b;
   }));
   $("grafico").scrollLeft=pos;
