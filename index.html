@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AppBalance</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#000000">
 <meta name="claude:search" content="Aplicativo de celular para dividir os gastos de um cartão de crédito entre várias pessoas. Registra nome, valor, descrição e data de cada compra e mostra o total do mês por pessoa. Controle financeiro simples, em português.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -97,6 +100,7 @@ select.pil{width:auto;border-radius:2rem}
 const $=id=>document.getElementById(id);
 const CORES=["#f2b134","#4fc3b5","#ef6f6c","#8e7dff","#5aa9e6","#9bc53d"];
 const brl=c=>(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+if(!window.claude&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const hoje=new Date(), p=n=>String(n).padStart(2,"0");
 const ym=d=>`${d.getFullYear()}-${p(d.getMonth()+1)}`, iso=d=>`${ym(d)}-${p(d.getDate())}`;
 const addM=(m,n)=>{const [a,b]=m.split("-");return ym(new Date(+a,b-1+n,1))};
@@ -131,9 +135,8 @@ function desenhar(){
   const vis=f===null?todas:todas.filter(i=>idC(i)===f);
   const doMes=vis.filter(i=>fm(i)===mes).sort((a,b)=>b.data.localeCompare(a.data));
   const total=soma(doMes), atual=ym(hoje);
-  const todos=[...todas.map(fm),mes,"2026-01","2030-12"].sort();
-  const meses=[];for(let m=todos[0];m<=todos[todos.length-1];m=addM(m,1))meses.push(m);
-  opcoes($("mes"),meses.map(m=>[m,nomeMes(m)]),mes);
+  const meses=Array.from({length:13},(_,k)=>addM(atual,k));
+  opcoes($("mes"),[...new Set([...meses,...todas.map(fm),mes])].sort().map(m=>[m,nomeMes(m)]),mes);
   $("rot").textContent=`${c?c.nome:f===""?"Sem cartão":"Todos os cartões"} em ${nomeMes(mes).toLowerCase()}`;
   $("total").textContent=brl(total);
   $("geral").textContent="Total de todos os meses: "+brl(soma(vis));
