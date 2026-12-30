@@ -1,7 +1,7 @@
 # AppBalance
-A Ideia e ser um aplicativo pra você ser organiza no mês quanto gasta/deve pra pode ser organiza melhor finaceiramente.
-Projeto é totalmente de estudo, a ideia e pode utiliza dos conhecimentos de banco de dados e programação.
-Estou utilizando o claude pra fazer a parte de programação com a ideia de estudo mesmo.
+O AppBalance é um aplicativo criado para ajudar você a organizar melhor as finanças no dia a dia, acompanhando quanto gasta e quanto tem a pagar em cada mês.
 
-Caso queira testa e utiliza
+Este é um projeto 100% voltado para estudos, desenvolvido para colocar em prática conhecimentos de programação e banco de dados. Para acelerar o aprendizado na parte de código, estou utilizando o Claude como ferramenta de apoio durante o desenvolvimento.
+
+Quer testar e usar? Acesse:
 https://andresilveira07.github.io/AppBalance/
