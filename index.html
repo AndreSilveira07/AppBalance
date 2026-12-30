@@ -51,6 +51,8 @@ li.col{flex-wrap:wrap}
 select{width:100%;font:inherit;color:var(--ink);background:var(--sur);border:1px solid var(--line);border-radius:.6rem;padding:.65rem}
 select.pil{width:auto;border-radius:2rem}
 input[type=color]{height:2.9rem;padding:.3rem;cursor:pointer}
+.chip{background:none;color:var(--ink);border:1px solid;border-radius:1rem;padding:.3rem .75rem;font-size:.8rem}
+.chip.ok{background:#1f5c3a}
 [hidden]{display:none!important}
 #aviso{color:var(--mut);min-height:1.4em;margin:.5rem 0}
 </style>
@@ -140,11 +142,12 @@ function desenhar(){
   const total=soma(doMes), atual=ym(hoje);
   // começa na primeira fatura com compra, voltando no máximo 6 meses
   const limite=addM(atual,-6),primeiro=[atual,...todas.map(fm)].sort()[0],meses=[];
-  for(let m=primeiro<limite?limite:primeiro;m<=addM(atual,6);m=addM(m,1))meses.push(m);
+  for(let m=primeiro<limite?limite:primeiro;m<=addM(atual,8);m=addM(m,1))meses.push(m);
   opcoes($("mes"),[...new Set([...meses,...todas.map(fm),mes])].sort().map(m=>[m,nomeMes(m)]),mes);
   $("rot").textContent=`${c?c.nome:f===""?"Sem cartão":"Todos os cartões"} em ${nomeMes(mes).toLowerCase()}`;
   $("total").textContent=brl(total);
   $("geral").textContent="Total de todos os meses: "+brl(soma(vis));
+  if(doMes.length){const falta=soma(doMes.filter(i=>!i.pago));$("geral").append(el("div",falta?"Falta pagar neste mês: "+brl(falta):"✓ Mês todo pago"))}
 
   const datas=[];
   if(c&&c.fecha){
@@ -173,7 +176,9 @@ function desenhar(){
       cor=`linear-gradient(to top,${partes})`;
     }
     i.style.cssText=`height:${Math.max(.25,somas[k]/maior*7)}rem;background:${cor};opacity:${m===mes?1:.45}`;
-    b.append(i,curto(m));return b;
+    const doM=vis.filter(x=>fm(x)===m),quitado=doM.length>0&&doM.every(x=>x.pago);
+    if(quitado)b.style.color="#5fd38d";
+    b.append(i,(quitado?"✓ ":"")+curto(m));return b;
   }));
   $("grafico").scrollLeft=pos;
   if(centrar&&pronto){const o=$("grafico").querySelector(".on");if(o){$("grafico").scrollLeft+=o.getBoundingClientRect().left-$("grafico").getBoundingClientRect().left-$("grafico").clientWidth/2+o.clientWidth/2;centrar=false}}
@@ -193,7 +198,21 @@ function desenhar(){
   }));
 
   const pessoas=new Map();doMes.forEach(i=>{const k=i.nome.toLowerCase(),x=pessoas.get(k)||[i.nome,0];x[1]+=i.valor;pessoas.set(k,x)});
-  $("pessoas").replaceChildren(...[...pessoas.values()].map(([n,v])=>linha(n,null,brl(v))));
+  $("pessoas").replaceChildren(...[...pessoas].map(([k,[n,v]])=>{
+    const li=linha(n,null,brl(v)),a=el("div",null,"acoes"),dele=doMes.filter(i=>i.nome.toLowerCase()===k);a.style.width="100%";
+    [...new Set(dele.map(idC))].forEach(id=>{
+      const l=dele.filter(i=>idC(i)===id),ok=l.every(i=>i.pago),card=cartaoDe(id);
+      const texto=f!==null?(ok?"✓ Pago":"Marcar pago"):`${ok?"✓":"○"} ${card?.nome||"Sem cartão"} ${brl(soma(l))}`;
+      const b=botao(texto,async()=>{
+        try{
+          await gravar(l.map(i=>({...i,pago:!ok})));
+          if(!ok&&doMes.every(i=>i.pago||l.includes(i))){mes=addM(mes,1);centrar=true;desenhar();aviso("Mês todo pago. Mostrando o próximo.")}
+        }catch(e){aviso("Não consegui salvar o pagamento.")}
+      },ok?"chip ok":"chip");
+      b.setAttribute("aria-pressed",ok);b.style.borderColor=card?.cor||"#777";a.append(b);
+    });
+    li.append(a);return li;
+  }));
   $("nomes").replaceChildren(...[...new Set(todas.map(i=>i.nome))].map(n=>new Option(n)));
   const fp=$("fpessoa").value;
   opcoes($("fpessoa"),[["","Todas as pessoas"],...[...pessoas].map(([k,x])=>[k,x[0]])],fp);
@@ -203,6 +222,7 @@ function desenhar(){
     const li=linha(i.desc||"Compra",[i.nome,i.data.split("-").reverse().join("/"),f===null&&(cartaoDe(i.cartao)?.nome||"Sem cartão")].filter(Boolean).join(" • "),brl(i.valor));
     const a=el("div",null,"acoes");a.style.width="100%";
     a.append(el("span",n>1?`Parcela ${i.n} de ${n}`:"À vista","tag"));
+    if(i.pago)a.append(el("span","✓ Pago","tag"));
     if(n>1)a.append(el("small","Total: "+brl(soma(grupo))));
     a.append(botao("Editar",()=>editar(i)),botao("Excluir",()=>{
       const fim=async l=>{try{await apagar(l.map(x=>x.id));if(edit&&l.some(x=>x.id===edit.id)){limpar();desenhar()}}catch(e){aviso("Não consegui apagar. Tente de novo.")}};
@@ -262,11 +282,11 @@ $("form").onsubmit=async e=>{
   const destino=uma?addM(primeira,(edit.n||1)-1):primeira;
   $("salvar").disabled=true;
   try{
-    if(uma)await gravar([{...edit,...comum,valor:v,fatura:destino}]);
+    if(uma)await gravar([{...edit,...comum,valor:v,fatura:destino,pago:!!edit.pago&&nome===edit.nome&&v===edit.valor&&c.id===edit.cartao}]);
     else{
       const grupo=novoId(),cada=porParcela?v:Math.floor(v/n),resto=porParcela?0:v-cada*n;
-      const antigos=!edit?[]:edit.total>1?compras().filter(x=>x.grupo===edit.grupo).map(x=>x.id):[edit.id];
-      await gravar(Array.from({length:n},(_,k)=>({...comum,id:novoId(),grupo,n:k+1,total:n,valor:cada+(k?0:resto),fatura:addM(primeira,k)})));
+      const velhos=!edit?[]:edit.total>1?compras().filter(x=>x.grupo===edit.grupo):[edit],antigos=velhos.map(x=>x.id);
+      await gravar(Array.from({length:n},(_,k)=>({...comum,id:novoId(),grupo,n:k+1,total:n,valor:cada+(k?0:resto),fatura:addM(primeira,k)})).map(d=>({...d,pago:velhos.some(x=>x.pago&&(x.n||1)===d.n&&x.nome===d.nome&&x.valor===d.valor&&x.cartao===d.cartao)})));
       if(antigos.length)await apagar(antigos);
     }
     mes=destino;centrar=true;limpar();aviso("Compra salva.");desenhar();
@@ -313,7 +333,21 @@ $("abaC").onclick=()=>{aba="C";$("fpessoa").value="";centrar=true;desenhar()};
 $("fpessoa").onchange=desenhar;
 $("semc").onclick=()=>{aba="C";desenhar();abrirCartao(null)};
 $("escopo").onchange=escopo;$("cancel").onclick=()=>{limpar();desenhar()};
-function liberar(msg){pronto=true;$("salvar").disabled=false;aviso(msg);desenhar()}
+// vencimento da fatura m: se o dia vem antes do fechamento, cai no mês seguinte
+const venceu=(c,m)=>{
+  if(!c||!c.vence)return false;
+  const v=c.fecha&&c.vence<=c.fecha?addM(m,1):m;
+  return iso(hoje)>`${v}-${p(dia(v,c.vence))}`;
+};
+const passou=m=>{
+  const l=compras().filter(i=>fm(i)===m);
+  if(l.length)return l.every(i=>i.pago||venceu(cartaoDe(i.cartao),m));
+  return cards().length>0&&cards().every(c=>venceu(c,m));
+};
+function liberar(msg){pronto=true;
+  // abre no primeiro mês pendente: pula os pagos e os já vencidos
+  for(let k=0;k<24&&passou(mes);k++)mes=addM(mes,1);
+  $("salvar").disabled=false;aviso(msg);desenhar()}
 function local(){
   db=null;
   try{itens=JSON.parse(localStorage.getItem("appbalance"))||[]}catch(e){itens=[]}
